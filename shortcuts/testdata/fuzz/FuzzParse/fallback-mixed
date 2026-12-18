@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("fallback = [\"shift\",\n  \"bogus\",\n  3, null, [\"x\"]]\n")
