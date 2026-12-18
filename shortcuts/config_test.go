@@ -3,6 +3,7 @@ package shortcuts
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -212,8 +213,8 @@ func TestReadBoundedAndLoad(t *testing.T) {
 // A Stat error other than not-exist must not read as "absent" (reviewer nit,
 // notchd#14): a file under a directory that cannot be searched.
 func TestExistsReportsStatErrors(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root can search any directory")
+	if os.Getuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("root can search any directory, and Windows has no mode bits to deny it")
 	}
 	dir := t.TempDir()
 	locked := filepath.Join(dir, "locked")
