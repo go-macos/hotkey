@@ -16,7 +16,6 @@ import (
 
 	"github.com/go-macos/hotkey"
 	"github.com/hashicorp/hcl/v2"
-	"github.com/hashicorp/hcl/v2/gohcl"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
 )
@@ -138,14 +137,15 @@ func (p *Problems) add(r hcl.Range, format string, a ...any) {
 
 // Error implements error.
 func (p *Problems) Error() string {
-	sort.SliceStable(p.List, func(i, j int) bool {
-		if p.List[i].Line != p.List[j].Line {
-			return p.List[i].Line < p.List[j].Line
+	list := append([]Problem(nil), p.List...) // never sort the caller's slice in place
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].Line != list[j].Line {
+			return list[i].Line < list[j].Line
 		}
-		return p.List[i].Col < p.List[j].Col
+		return list[i].Col < list[j].Col
 	})
 	var sb strings.Builder
-	for i, q := range p.List {
+	for i, q := range list {
 		if i > 0 {
 			sb.WriteByte('\n')
 		}
@@ -320,8 +320,8 @@ func ParseBody(body *hclsyntax.Body, spec Spec, ps *Problems) Config {
 			ps.add(b.DefRange(), "shortcut %q has no keys", action)
 			continue
 		}
-		var keys string
-		if d := gohcl.DecodeExpression(a.Expr, nil, &keys); d.HasErrors() || !isString(a.Expr) {
+		keys, isStr := literalString(a.Expr)
+		if !isStr {
 			ps.add(a.Expr.Range(), `keys must be a string, e.g. "ctrl+alt+cmd+F8"`)
 			continue
 		}
@@ -350,11 +350,27 @@ func firstOr(s []string, def string) string {
 	return def
 }
 
-// isString reports whether e is a string value: gohcl would also convert a
-// number or a bool, so `keys = 3` would be read as "3".
-func isString(e hclsyntax.Expression) bool {
-	v, d := e.Value(nil)
-	return !d.HasErrors() && !v.IsNull() && v.Type() == cty.String
+// literalString returns the value of e when it is a quoted string made of
+// literal text only. A settings file is untrusted input and HCL evaluates `for`
+// expressions even with no context, at the product of their lengths: a 6 KB
+// file of nested loops stalled Parse for over a minute. So no expression is
+// ever evaluated; a number, a bool, a template with an interpolation, a
+// function call or a loop is simply "not a string". gohcl would also have
+// converted `keys = 3` to "3".
+func literalString(e hclsyntax.Expression) (string, bool) {
+	t, ok := e.(*hclsyntax.TemplateExpr)
+	if !ok {
+		return "", false
+	}
+	var sb strings.Builder
+	for _, p := range t.Parts {
+		l, ok := p.(*hclsyntax.LiteralValueExpr)
+		if !ok || l.Val.IsNull() || l.Val.Type() != cty.String {
+			return "", false
+		}
+		sb.WriteString(l.Val.AsString())
+	}
+	return sb.String(), true
 }
 
 const fallbackHint = `fallback must be a list of modifiers, e.g. ["ctrl", "shift", "ctrl+shift"]`
@@ -381,8 +397,8 @@ func (c *Config) parseFallback(a *hclsyntax.Attribute, spec Spec, ps *Problems) 
 	var spans []hcl.Range
 	var names []string
 	for _, ex := range tup.Exprs {
-		var s string
-		if d := gohcl.DecodeExpression(ex, nil, &s); d.HasErrors() || !isString(ex) {
+		s, isStr := literalString(ex)
+		if !isStr {
 			ps.add(ex.Range(), "fallback entry must be a string, e.g. \"ctrl+shift\"")
 			bad = true
 			continue

@@ -16,8 +16,9 @@ func TestSubstitutedComparesWithTheTranslatedKey(t *testing.T) {
 	if !taken.Substituted() {
 		t.Error("a claim a ladder rung away from the translated key is not reported")
 	}
-	plain := &Hotkey{combo: asked, wanted: asked}
-	if plain.Substituted() {
-		t.Error("with no translation, equal combinations are substituted")
+	// Bare A has the zero key code and no modifiers: it must not read as "unset".
+	bare := Combo{Key: KeyA}
+	if (&Hotkey{combo: bare, wanted: Combo{Key: KeyQ}, sought: bare}).Substituted() {
+		t.Error("a translated claim on the zero combination is reported as taken")
 	}
 }

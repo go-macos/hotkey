@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-macos/hotkey"
 )
@@ -235,6 +236,30 @@ func TestExistsReportsStatErrors(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
 	if ok, err := Exists(f); ok || err == nil {
 		t.Errorf("Stat error read as absent: %v %v", ok, err)
+	}
+}
+
+// A settings file is untrusted: HCL evaluates `for` expressions even with no
+// context, and nested loops over a 1000-element list cost 10^9 steps from a
+// 6 KB file. Parse must refuse it at once, never evaluate it.
+func TestExpressionBombIsRefusedNotEvaluated(t *testing.T) {
+	list := "[" + strings.Repeat("1,", 1000) + "1]"
+	bomb := "[for x in " + list + ": [for y in " + list + ": [for z in " + list + ": 1]]]"
+	for _, src := range []string{
+		"shortcut \"ears\" {\n keys = " + bomb + "\n}\n",
+		"fallback = [" + bomb + "]\n",
+		"shortcut \"ears\" {\n keys = \"${" + bomb + "}\"\n}\n",
+	} {
+		done := make(chan error, 1)
+		go func() { _, err := Parse("n.hcl", []byte(src), spec); done <- err }()
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Error("a loop was accepted as a string")
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("Parse evaluates the file's expressions")
+		}
 	}
 }
 

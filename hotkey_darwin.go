@@ -305,11 +305,7 @@ func (h *Hotkey) Wanted() Combo { return h.wanted }
 // requested legend is printed, so a claim granted at that position is not
 // reported as taken (go-macos/hotkey#34).
 func (h *Hotkey) Substituted() bool {
-	from := h.sought
-	if from == (Combo{}) {
-		from = h.wanted
-	}
-	return h.combo != from
+	return h.combo != h.sought
 }
 
 // C returns the channel on which presses arrive. It is buffered by one and
