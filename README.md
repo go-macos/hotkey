@@ -289,6 +289,47 @@ func main() {
 and **non-blocking**: a consumer that is not listening drops presses rather than
 wedging the run loop, which would freeze the whole UI.
 
+## Several shortcuts, and a settings file: `hotkey/shortcuts`
+
+An application with more than one global shortcut needs more than `Register`:
+the shortcuts that belong together (previous / next) must land on the SAME rung
+of the ladder, the person must be told which ones moved, and the keys should be
+theirs to change. `github.com/go-macos/hotkey/shortcuts` is that layer, generic
+over your action type and portable (it compiles and its policy runs off darwin).
+
+```go
+set := shortcuts.Claim([]shortcuts.Shortcut[Action]{
+        {Want: prev, Does: Previous, Group: "band"},
+        {Want: next, Does: Next, Group: "band"},
+}, cfg.Options())
+defer set.Close()
+for a := range set.C() { /* act */ }
+fmt.Println(set.Describe()) // ⌥⌘←  asked for ..., it was taken
+```
+
+`Set` reports `Granted()` (what each action actually holds), `Moved()` (a
+sentence to say out loud when something is not where it was asked for),
+`Describe()` and `DescribeNames()`.
+
+The settings file is HCL, so a comment can say why a key moved:
+
+```hcl
+shortcut "ears" {
+  keys = "ctrl+alt+cmd+F8"   # the legend on the key; "off" claims nothing
+}
+fallback = ["ctrl", "shift", "ctrl+shift"]   # [] refuses and reports
+```
+
+`shortcuts.Parse` / `Load` read it strictly and report every finding as
+`path:line:column: message`, each at its own position. `fallback = null`, a
+non-string entry, or a ladder none of whose rungs adds a modifier to any
+shortcut (`["cmd"]`) is an error, never a silent "no fallback". `ReadBounded`
+and `Exists` never read an unreadable file as an absent one. The parser is
+fuzzed (`FuzzParse`, corpus committed).
+
+`Substituted()` compares the key AFTER `OnThisKeyboard` translation, so a letter
+on a French keyboard is no longer reported as taken (#34).
+
 ## Platforms
 
 macOS only. Every other platform **compiles** and reports `ErrUnsupported`, so

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("shortcut \"ears\" {\n keys = [for x in [1,2,3]: [for y in [1,2,3]: x]]\n}\nfallback = [for x in [\"ctrl\"]: x]\n")

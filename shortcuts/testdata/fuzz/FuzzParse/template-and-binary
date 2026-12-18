@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("a = \"${x}\"\nshortcut \"ears\" { keys = \"${1+1}\" }\n\x00\xff\xfe\ufeff\t")

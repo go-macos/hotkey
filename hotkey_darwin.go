@@ -245,7 +245,7 @@ func Register(want Combo, opts *Options) (*Hotkey, error) {
 		return nil, err
 	}
 	cc := claim.(*carbonClaim)
-	h := &Hotkey{combo: got, wanted: want, claim: claim, ch: make(chan Event, 1)}
+	h := &Hotkey{combo: got, wanted: want, sought: sought, claim: claim, ch: make(chan Event, 1)}
 
 	mu.Lock()
 	live[cc.id] = h
@@ -281,6 +281,9 @@ type Event struct {
 type Hotkey struct {
 	combo  Combo
 	wanted Combo
+	// sought is wanted AFTER the keyboard translation of OnThisKeyboard: the
+	// combination the claim started from, which Substituted compares with.
+	sought Combo
 	claim  Claim
 	ch     chan Event
 	id     uint32
@@ -297,8 +300,13 @@ func (h *Hotkey) Combo() Combo { return h.combo }
 // whether a fallback happened and say so.
 func (h *Hotkey) Wanted() Combo { return h.wanted }
 
-// Substituted reports whether the fallback ladder had to be used.
-func (h *Hotkey) Substituted() bool { return h.combo != h.wanted }
+// Substituted reports whether the fallback ladder had to be used. It compares
+// with the combination AFTER OnThisKeyboard moved the key to where the
+// requested legend is printed, so a claim granted at that position is not
+// reported as taken (go-macos/hotkey#34).
+func (h *Hotkey) Substituted() bool {
+	return h.combo != h.sought
+}
 
 // C returns the channel on which presses arrive. It is buffered by one and
 // delivery is non-blocking: if the consumer is slow, presses are dropped rather
