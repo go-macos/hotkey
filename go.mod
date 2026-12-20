@@ -6,7 +6,7 @@ require (
 	github.com/ebitengine/purego v0.11.3
 	github.com/go-macos/objc v0.13.0
 	github.com/hashicorp/hcl/v2 v2.26.0
-	github.com/zclconf/go-cty v1.19.0
+	github.com/zclconf/go-cty v1.20.1
 )
 
 require (
